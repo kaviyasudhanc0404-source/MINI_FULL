@@ -1,0 +1,45 @@
+# Documentation files
+*.md
+!CARE_AI/README.md
+!backend/README.md
+!ml-service/README.md
+
+# Dependencies
+node_modules/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+
+# Logs
+*.log
+logs/
+
+# Editor
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+*.egg-info/
+
+# Firebase service account (sensitive)
+firebase-service-account.json
+
+# OS files
+Thumbs.db
