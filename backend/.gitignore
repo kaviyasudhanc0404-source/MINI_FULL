@@ -14,7 +14,13 @@ pnpm-debug.log*
 
 # Env & secrets
 .env
-.env.*
+.env.local
+.env.development
+.env.production
+.env.test
+# Keep example files
+!.env.example
+!.env.template
 
 # Editor
 .vscode/

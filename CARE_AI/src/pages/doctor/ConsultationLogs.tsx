@@ -16,24 +16,16 @@ import {
   FileText, 
   ArrowLeft, 
   Search, 
-  Filter,
   Clock,
-  MessageSquare,
   Brain,
   Eye,
   Download,
   Calendar,
   Star,
-  User,
-  Activity,
-  Stethoscope,
   AlertCircle,
   CheckCircle,
-  TrendingUp,
   RefreshCw,
   X,
-  ChevronRight,
-  MapPin,
   Phone,
   Mail,
   Video,
@@ -62,9 +54,15 @@ const ConsultationLogs: React.FC = () => {
   const fetchConsultationLogs = async () => {
     try {
       setLoading(true);
-      const response = await apiFetch<{ requests: any[] }>('/api/appointments/doctor/requests');
       
-      const completedAppointments = (response.requests || [])
+      // Fetch both regular appointments and video consultation logs
+      const [appointmentsResponse, videoLogsResponse] = await Promise.all([
+        apiFetch<{ requests: any[] }>('/api/appointments/doctor/requests'),
+        apiFetch<{ sessions: any[] }>('/api/video-consultation/logs/doctor').catch(() => ({ sessions: [] }))
+      ]);
+      
+      // Process regular completed appointments
+      const completedAppointments = (appointmentsResponse.requests || [])
         .filter((apt: any) => apt.status === 'completed')
         .map((apt: any) => ({
           id: apt._id,
@@ -89,10 +87,74 @@ const ConsultationLogs: React.FC = () => {
           followUpNotes: apt.notes || '',
           patientRating: 0,
           avatar: apt.patient?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${apt.patientName}`,
-          nextAppointment: null
+          nextAppointment: null,
+          source: 'appointment'
         }));
       
-      setConsultationLogs(completedAppointments);
+      // Process video consultation logs
+      const videoLogs = (videoLogsResponse.sessions || []).map((log: any) => ({
+        id: log._id,
+        patientName: log.appointment?.patientName || log.appointment?.patient?.name || 'Unknown Patient',
+        patientId: log.appointment?.patient?._id || 'N/A',
+        patientEmail: log.appointment?.patientEmail || log.appointment?.patient?.email || '',
+        patientPhone: log.appointment?.patientPhone || '',
+        age: log.appointment?.patientAge || 0,
+        gender: 'Not specified',
+        consultationDate: log.appointment?.preferredDate || log.scheduledStartTime?.split('T')[0],
+        consultationTime: log.appointment?.preferredTime || new Date(log.scheduledStartTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }),
+        duration: log.duration || 30,
+        type: 'Video Consultation',
+        status: log.status === 'completed' ? 'completed' : 
+                log.status === 'cancelled' ? 'cancelled' : 
+                log.status === 'no-show' ? 'no-show' : 'scheduled',
+        consultationType: 'video',
+        chiefComplaint: log.appointment?.symptoms || 'Video consultation',
+        symptoms: log.appointment?.symptoms ? log.appointment.symptoms.split(',').map((s: string) => s.trim()) : [],
+        aiChatSummary: log.notes || (log.chatMessages?.length > 0 ? `Chat messages: ${log.chatMessages.length}` : 'No additional notes'),
+        diagnosis: log.status === 'completed' ? 'Video consultation completed' : `Video consultation ${log.status}`,
+        prescriptions: [],
+        followUpNotes: log.notes || '',
+        patientRating: 0,
+        avatar: log.appointment?.patient?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${log.appointment?.patientName}`,
+        nextAppointment: null,
+        source: 'video',
+        videoData: {
+          roomName: log.jitsiRoomName,
+          actualStartTime: log.actualStartTime,
+          actualEndTime: log.actualEndTime,
+          doctorJoined: log.doctorJoined,
+          patientJoined: log.patientJoined,
+          chatMessages: log.chatMessages || []
+        }
+      }));
+      
+      // Merge and sort by date (most recent first)
+      const allLogs = [...completedAppointments, ...videoLogs];
+      
+      // Remove duplicates (video logs that might also appear in appointments)
+      const uniqueLogs = allLogs.reduce((acc: any[], log) => {
+        const existingIndex = acc.findIndex(l => 
+          l.patientName === log.patientName && 
+          l.consultationDate === log.consultationDate && 
+          l.consultationTime === log.consultationTime
+        );
+        if (existingIndex === -1) {
+          acc.push(log);
+        } else if (log.source === 'video') {
+          // Prefer video log data as it has more details
+          acc[existingIndex] = { ...acc[existingIndex], ...log };
+        }
+        return acc;
+      }, []);
+      
+      // Sort by date (most recent first)
+      uniqueLogs.sort((a, b) => {
+        const dateA = new Date(a.consultationDate);
+        const dateB = new Date(b.consultationDate);
+        return dateB.getTime() - dateA.getTime();
+      });
+      
+      setConsultationLogs(uniqueLogs);
     } catch (error: any) {
       console.error('Error fetching consultation logs:', error);
       toast.error('Failed to load consultation logs');
@@ -121,14 +183,9 @@ const ConsultationLogs: React.FC = () => {
 
   const logStats = {
     total: consultationLogs.length,
-    thisWeek: consultationLogs.filter(l => {
-      const logDate = new Date(l.consultationDate);
-      const weekAgo = new Date();
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      return logDate >= weekAgo;
-    }).length,
+    videoConsultations: consultationLogs.filter(l => l.type === 'Video Consultation').length,
     completed: consultationLogs.filter(l => l.status === 'completed').length,
-    avgRating: consultationLogs.reduce((acc, l) => acc + (l.patientRating || 0), 0) / consultationLogs.length || 0,
+    scheduled: consultationLogs.filter(l => l.status === 'scheduled').length,
     totalHours: consultationLogs.reduce((acc, l) => acc + l.duration, 0) / 60
   };
 
@@ -214,13 +271,13 @@ const ConsultationLogs: React.FC = () => {
                 <CardContent className="p-4 sm:p-6">
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
-                      <p className="text-xs sm:text-sm font-medium text-slate-600">This Week</p>
+                      <p className="text-xs sm:text-sm font-medium text-slate-600">Video Calls</p>
                       <p className="text-2xl sm:text-3xl font-bold" style={{ color: '#30C4D8' }}>
-                        {logStats.thisWeek}
+                        {logStats.videoConsultations}
                       </p>
                     </div>
                     <div className="rounded-full p-2 sm:p-3" style={{ backgroundColor: '#E5F9FC' }}>
-                      <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6" style={{ color: '#30C4D8' }} />
+                      <Video className="h-5 w-5 sm:h-6 sm:w-6" style={{ color: '#30C4D8' }} />
                     </div>
                   </div>
                 </CardContent>
@@ -248,17 +305,17 @@ const ConsultationLogs: React.FC = () => {
 
             <motion.div whileHover={{ y: -4, scale: 1.02 }} transition={{ type: "spring", stiffness: 300 }}>
               <Card className="border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 rounded-2xl overflow-hidden relative group">
-                <div className="absolute inset-0 bg-gradient-to-br from-amber-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                 <CardContent className="p-4 sm:p-6">
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
-                      <p className="text-xs sm:text-sm font-medium text-slate-600">Avg Rating</p>
-                      <p className="text-2xl sm:text-3xl font-bold text-amber-500">
-                        {logStats.avgRating.toFixed(1)}
+                      <p className="text-xs sm:text-sm font-medium text-slate-600">Scheduled</p>
+                      <p className="text-2xl sm:text-3xl font-bold text-blue-500">
+                        {logStats.scheduled}
                       </p>
                     </div>
-                    <div className="rounded-full p-2 sm:p-3 bg-amber-50">
-                      <Star className="h-5 w-5 sm:h-6 sm:w-6 text-amber-500" />
+                    <div className="rounded-full p-2 sm:p-3 bg-blue-50">
+                      <Calendar className="h-5 w-5 sm:h-6 sm:w-6 text-blue-500" />
                     </div>
                   </div>
                 </CardContent>
@@ -325,8 +382,9 @@ const ConsultationLogs: React.FC = () => {
                           <SelectContent>
                             <SelectItem value="all">All Status</SelectItem>
                             <SelectItem value="completed">Completed</SelectItem>
-                            <SelectItem value="in-progress">In Progress</SelectItem>
+                            <SelectItem value="scheduled">Scheduled</SelectItem>
                             <SelectItem value="cancelled">Cancelled</SelectItem>
+                            <SelectItem value="no-show">No-Show</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -433,10 +491,19 @@ const ConsultationLogs: React.FC = () => {
                                   </p>
                                   <div className="flex flex-wrap gap-2 mt-2">
                                     <Badge 
-                                      className="px-2.5 py-0.5 text-xs font-semibold rounded-full border-0"
-                                      style={{ backgroundColor: '#D1FAE5', color: '#10B981' }}
+                                      className="px-2.5 py-0.5 text-xs font-semibold rounded-full border-0 capitalize"
+                                      style={{ 
+                                        backgroundColor: log.status === 'completed' ? '#D1FAE5' : 
+                                                        log.status === 'scheduled' ? '#DBEAFE' : 
+                                                        log.status === 'cancelled' ? '#FEE2E2' : 
+                                                        log.status === 'no-show' ? '#FEF3C7' : '#E5E7EB',
+                                        color: log.status === 'completed' ? '#10B981' : 
+                                               log.status === 'scheduled' ? '#3B82F6' : 
+                                               log.status === 'cancelled' ? '#EF4444' : 
+                                               log.status === 'no-show' ? '#F59E0B' : '#6B7280'
+                                      }}
                                     >
-                                      Completed
+                                      {log.status}
                                     </Badge>
                                     <Badge variant="outline" className="px-2.5 py-0.5 text-xs rounded-full border-slate-200">
                                       {log.type}

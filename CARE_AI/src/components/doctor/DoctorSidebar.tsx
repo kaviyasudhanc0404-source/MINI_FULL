@@ -11,8 +11,7 @@ import {
   Stethoscope,
   Bot,
   Menu,
-  X,
-  Video
+  X
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -30,7 +29,7 @@ const DoctorSidebar: React.FC = () => {
     { name: 'Clinical AI Assistant', href: '/doctor/symptom-checker', icon: Bot, badge: 0 },
     { name: 'Patient Requests', href: '/doctor/patients', icon: UserCheck, badge: pendingRequestsCount },
     { name: 'Appointments', href: '/doctor/appointments', icon: Calendar, badge: 0 },
-    { name: 'Consultation Logs', href: '/doctor/video-logs', icon: Video, badge: 0 },
+    { name: 'Consultation Logs', href: '/doctor/consultation-logs', icon: FileText, badge: 0 },
     { name: 'Availability', href: '/doctor/availability', icon: Calendar, badge: 0 },
     { name: 'Profile', href: '/doctor/profile', icon: User, badge: 0 },
   ];

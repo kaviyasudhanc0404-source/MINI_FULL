@@ -973,70 +973,94 @@ const DoctorRAGClinicalAssistant: React.FC = () => {
             {/* Input Area */}
             <div className="p-4 border-t border-slate-100 bg-slate-50/50">
               {/* Image Preview */}
-              {imagePreview && (
-                <div className="mb-3 relative inline-block">
-                  <img src={imagePreview} alt="Preview" className="h-20 rounded-lg border border-slate-200" />
-                  <button
-                    onClick={() => {
-                      setSelectedImage(null);
-                      setImagePreview(null);
-                    }}
-                    className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1"
+              <AnimatePresence>
+                {imagePreview && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    className="mb-3 max-w-4xl mx-auto"
                   >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              )}
+                    <div className="relative inline-block">
+                      <img 
+                        src={imagePreview} 
+                        alt="Preview" 
+                        className="h-20 w-20 object-cover rounded-xl border-2 border-blue-200 shadow-md"
+                      />
+                      <button
+                        onClick={() => {
+                          setSelectedImage(null);
+                          setImagePreview(null);
+                        }}
+                        className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center text-xs font-bold shadow-lg"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-              <div className="flex items-center gap-2 max-w-4xl mx-auto">
-                <div className="flex-1 relative">
-                  <input
-                    type="text"
+              <div className="max-w-4xl mx-auto">
+                <div className="flex items-center gap-3 bg-white rounded-2xl shadow-lg px-4 py-2 border border-slate-200">
+                  <textarea
+                    placeholder="Describe patient symptoms or case details..."
                     value={inputMessage}
                     onChange={(e) => setInputMessage(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-                    placeholder="Describe patient symptoms or case details..."
-                    className="w-full px-4 py-3 pr-12 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+                    onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
+                    disabled={isTyping}
+                    rows={1}
+                    className="flex-1 resize-none bg-transparent border-none focus:outline-none text-sm text-slate-700 placeholder:text-slate-400 py-2 max-h-32"
                   />
-                </div>
-                
-                {/* Voice Input */}
-                {voiceSupported && (
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={toggleVoiceInput}
-                    className={`rounded-xl ${isListening ? 'bg-red-50 border-red-300 text-red-600' : ''}`}
+                  
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageSelect}
+                    className="hidden"
+                  />
+                  
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isTyping}
+                    className="flex-shrink-0 w-10 h-10 rounded-full border border-slate-300 hover:border-blue-400 hover:bg-blue-50 flex items-center justify-center disabled:opacity-50"
                   >
-                    {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-                  </Button>
-                )}
-
-                {/* Image Upload */}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageSelect}
-                  className="hidden"
-                />
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="rounded-xl"
-                >
-                  <Camera className="h-5 w-5" />
-                </Button>
-
-                {/* Send Button */}
-                <Button
-                  onClick={handleSendMessage}
-                  disabled={(!inputMessage.trim() && !selectedImage) || isTyping}
-                  className="rounded-xl bg-gradient-to-r from-blue-500 to-teal-500 hover:from-blue-600 hover:to-teal-600"
-                >
-                  <Send className="h-5 w-5" />
-                </Button>
+                    <Camera className="h-5 w-5 text-slate-600" />
+                  </motion.button>
+                  
+                  {voiceSupported && (
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={toggleVoiceInput}
+                      disabled={isTyping}
+                      className={`flex-shrink-0 w-10 h-10 rounded-full border flex items-center justify-center disabled:opacity-50 ${
+                        isListening
+                          ? 'bg-red-500 border-red-600 animate-pulse'
+                          : 'border-slate-300 hover:border-blue-400 hover:bg-blue-50'
+                      }`}
+                    >
+                      {isListening ? (
+                        <MicOff className="h-5 w-5 text-white" />
+                      ) : (
+                        <Mic className="h-5 w-5 text-slate-600" />
+                      )}
+                    </motion.button>
+                  )}
+                  
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={handleSendMessage}
+                    disabled={(!inputMessage.trim() && !selectedImage) || isTyping}
+                    className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-teal-500 hover:from-blue-600 hover:to-teal-600 flex items-center justify-center shadow-md disabled:opacity-50"
+                  >
+                    <Send className="h-5 w-5 text-white" />
+                  </motion.button>
+                </div>
               </div>
 
               {/* Disclaimer */}

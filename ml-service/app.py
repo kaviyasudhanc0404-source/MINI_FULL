@@ -19,16 +19,30 @@ try:
     from rag_service import rag_service
     groq_api_key = os.getenv('GROQ_API_KEY')
     if groq_api_key:
-        rag_service.initialize(groq_api_key)
-        rag_initialized = True
-        print("✅ RAG Service initialized successfully")
+        print("⚠️ Initializing RAG Service (this may take a moment)...")
+        import signal
+        import sys
+        
+        # Set a timeout for RAG initialization
+        def timeout_handler(signum, frame):
+            raise TimeoutError("RAG initialization timed out")
+        
+        # Try to initialize with timeout (Windows doesn't support signal.SIGALRM)
+        try:
+            rag_service.initialize(groq_api_key)
+            rag_initialized = True
+            print("✅ RAG Service initialized successfully")
+        except (TimeoutError, KeyboardInterrupt, Exception) as init_error:
+            print(f"⚠️ RAG initialization failed: {init_error}")
+            print("⚠️ Continuing without RAG features...")
     else:
         print("⚠️ GROQ_API_KEY not found - RAG features disabled")
 except Exception as e:
     print(f"⚠️ Could not initialize RAG Service: {e}")
+    print("⚠️ Continuing without RAG features...")
 
 # Load the model
-MODEL_PATH = os.path.join(os.path.dirname(__file__), 'models', 'skin_model.keras')
+MODEL_PATH = os.path.join(os.path.dirname(__file__), 'models', 'skin_disease_final_model.keras')
 
 
 try:
@@ -39,111 +53,150 @@ except Exception as e:
     model = None
 
 # Disease classes (update this based on your model's training)
+# EfficientNetB model trained with 10 classes
 DISEASE_CLASSES = [
-    'Acne',
+    'Acne and Rosacea',
+    'Actinic Keratosis',
+    'Atopic Dermatitis',
+    'Bullous Disease',
+    'Cellulitis',
     'Eczema',
     'Melanoma',
     'Psoriasis',
-    'Rosacea',
-    'Normal Skin',
-    'Dermatitis',
-    'Vitiligo'
+    'Seborrheic Keratoses',
+    'Vasculitis'
 ]
 
 # Disease information
 DISEASE_INFO = {
-    'Acne': {
+    'Acne and Rosacea': {
         'severity': 'low',
-        'description': 'Acne is a common skin condition caused by clogged hair follicles. It typically appears as pimples, blackheads, or whiteheads.',
+        'description': 'Acne and Rosacea are common inflammatory skin conditions. Acne involves clogged pores while rosacea causes facial redness and visible blood vessels.',
         'recommendations': [
             'Use gentle, non-comedogenic skincare products',
-            'Avoid touching or picking at acne',
+            'Avoid touching or picking at affected areas',
             'Wash face twice daily with mild cleanser',
-            'Consider over-the-counter treatments with benzoyl peroxide or salicylic acid',
-            'Maintain consistent skincare routine'
+            'Identify and avoid triggers (spicy foods, alcohol, stress)',
+            'Apply sunscreen daily (SPF 30+)',
+            'Consider prescription topical treatments',
+            'Consult a dermatologist for personalized care'
+        ]
+    },
+    'Actinic Keratosis': {
+        'severity': 'medium',
+        'description': 'Actinic Keratosis is a precancerous skin condition caused by sun damage. It appears as rough, scaly patches on sun-exposed areas.',
+        'recommendations': [
+            '⚠️ IMPORTANT: Consult a dermatologist for evaluation',
+            'Get regular skin cancer screenings',
+            'Use broad-spectrum sunscreen daily (SPF 50+)',
+            'Wear protective clothing and hats',
+            'Avoid peak sun hours (10 AM - 4 PM)',
+            'Consider cryotherapy or topical treatments',
+            'Monitor for any changes in appearance'
+        ]
+    },
+    'Atopic Dermatitis': {
+        'severity': 'medium',
+        'description': 'Atopic Dermatitis (eczema) is a chronic condition causing red, inflamed, and intensely itchy skin. It often runs in families with allergies or asthma.',
+        'recommendations': [
+            'Keep skin well moisturized with thick creams',
+            'Avoid harsh soaps and hot water',
+            'Use fragrance-free, hypoallergenic products',
+            'Identify and avoid triggers (allergens, stress, irritants)',
+            'Apply prescription topical corticosteroids as directed',
+            'Consider wet wrap therapy for severe cases',
+            'Consult an allergist or dermatologist'
+        ]
+    },
+    'Bullous Disease': {
+        'severity': 'high',
+        'description': 'Bullous diseases cause fluid-filled blisters on the skin and mucous membranes. These are serious autoimmune conditions requiring medical attention.',
+        'recommendations': [
+            '⚠️ URGENT: Consult a dermatologist immediately',
+            'Do not pop or break blisters',
+            'Keep affected areas clean and covered',
+            'Follow prescribed immunosuppressive treatments',
+            'Monitor for signs of infection',
+            'Avoid trauma to skin',
+            'Regular follow-up with healthcare provider is essential'
+        ]
+    },
+    'Cellulitis': {
+        'severity': 'high',
+        'description': 'Cellulitis is a bacterial skin infection that causes redness, swelling, warmth, and pain. It requires immediate medical treatment.',
+        'recommendations': [
+            '⚠️ URGENT: Seek medical attention immediately',
+            'Start antibiotic treatment as prescribed',
+            'Elevate affected limb to reduce swelling',
+            'Apply cool compresses for comfort',
+            'Monitor for fever or spreading redness',
+            'Complete full course of antibiotics',
+            'Return to doctor if symptoms worsen'
         ]
     },
     'Eczema': {
         'severity': 'medium',
-        'description': 'Eczema (atopic dermatitis) causes red, inflamed, and itchy skin. It often appears in patches and can be triggered by various factors.',
+        'description': 'Eczema causes red, inflamed, and itchy skin. It appears in patches and can be triggered by various environmental and genetic factors.',
         'recommendations': [
             'Keep skin well moisturized',
             'Avoid harsh soaps and hot water',
             'Use fragrance-free products',
             'Identify and avoid triggers (stress, allergens, irritants)',
             'Consider prescription topical corticosteroids',
+            'Take short lukewarm baths',
             'Consult a dermatologist for severe cases'
         ]
     },
     'Melanoma': {
         'severity': 'high',
-        'description': 'Melanoma is a serious form of skin cancer that develops in melanocytes. Early detection is crucial for successful treatment.',
+        'description': 'Melanoma is the most serious type of skin cancer developing in melanocytes. Early detection and treatment are critical for survival.',
         'recommendations': [
             '⚠️ URGENT: Consult a dermatologist immediately',
             'Get a professional biopsy for accurate diagnosis',
-            'Monitor any changes in size, shape, or color',
+            'Schedule surgery or treatment without delay',
+            'Monitor other moles for changes (ABCDE rule)',
             'Avoid sun exposure and use high SPF sunscreen',
-            'Do not delay medical consultation'
+            'Perform regular self-examinations',
+            'Do not delay medical consultation - early treatment is crucial'
         ]
     },
     'Psoriasis': {
         'severity': 'medium',
-        'description': 'Psoriasis is a chronic autoimmune condition causing rapid skin cell buildup, resulting in scales and red patches.',
+        'description': 'Psoriasis is a chronic autoimmune condition causing rapid skin cell buildup, resulting in thick, red, scaly patches.',
         'recommendations': [
-            'Keep skin moisturized',
-            'Use prescribed topical treatments',
-            'Avoid triggers (stress, infections, skin injuries)',
-            'Consider phototherapy or systemic medications for severe cases',
-            'Maintain a healthy lifestyle',
-            'Consult a dermatologist for personalized treatment'
+            'Keep skin moisturized with thick emollients',
+            'Use prescribed topical treatments (corticosteroids, vitamin D)',
+            'Avoid triggers (stress, infections, skin injuries, alcohol)',
+            'Consider phototherapy for widespread cases',
+            'Maintain a healthy weight and diet',
+            'Manage stress through relaxation techniques',
+            'Consult a dermatologist for systemic treatments if needed'
         ]
     },
-    'Rosacea': {
+    'Seborrheic Keratoses': {
         'severity': 'low',
-        'description': 'Rosacea causes redness and visible blood vessels in the face, sometimes with small, red, pus-filled bumps.',
+        'description': 'Seborrheic Keratoses are benign (non-cancerous) skin growths that appear as brown, black, or tan wart-like spots. They are harmless but common with age.',
         'recommendations': [
-            'Identify and avoid triggers (spicy foods, alcohol, hot drinks)',
-            'Use gentle, fragrance-free skincare products',
-            'Apply sunscreen daily (SPF 30+)',
-            'Avoid extreme temperatures',
-            'Consider prescription topical or oral medications',
-            'Manage stress levels'
+            'No treatment necessary - these are benign',
+            'Removal options available if cosmetically bothersome',
+            'Cryotherapy or curettage can remove lesions',
+            'Avoid picking or scratching',
+            'Monitor for any sudden changes',
+            'Consult dermatologist if irritated or bleeding',
+            'Regular skin checks to distinguish from other conditions'
         ]
     },
-    'Normal Skin': {
-        'severity': 'none',
-        'description': 'The analyzed skin appears to be healthy with no signs of concerning conditions. The texture, color, and appearance are within normal parameters.',
+    'Vasculitis': {
+        'severity': 'high',
+        'description': 'Vasculitis is inflammation of blood vessels that can cause skin changes including purpura, ulcers, and nodules. It may indicate systemic disease.',
         'recommendations': [
-            'Continue regular skincare routine',
-            'Use sunscreen daily (SPF 30+)',
-            'Keep skin moisturized',
-            'Stay hydrated',
-            'Maintain a healthy diet',
-            'Regular skin checks for any changes'
-        ]
-    },
-    'Dermatitis': {
-        'severity': 'low',
-        'description': 'Dermatitis is inflammation of the skin causing itching, redness, and swelling. It can be caused by allergies, irritants, or genetic factors.',
-        'recommendations': [
-            'Identify and avoid irritants or allergens',
-            'Use gentle, hypoallergenic products',
-            'Apply moisturizer regularly',
-            'Consider anti-inflammatory creams',
-            'Avoid scratching affected areas',
-            'Consult a dermatologist if symptoms persist'
-        ]
-    },
-    'Vitiligo': {
-        'severity': 'low',
-        'description': 'Vitiligo causes loss of skin pigment in patches due to melanocyte destruction. It is not contagious or life-threatening.',
-        'recommendations': [
-            'Protect affected areas from sun exposure',
-            'Use high SPF sunscreen on depigmented areas',
-            'Consider cosmetic camouflage options',
-            'Explore phototherapy treatments',
-            'Consult a dermatologist for treatment options',
-            'Join support groups for emotional support'
+            '⚠️ IMPORTANT: Consult a dermatologist or rheumatologist',
+            'Get comprehensive medical evaluation',
+            'Blood tests may be needed to identify cause',
+            'Follow prescribed immunosuppressive treatments',
+            'Monitor for systemic symptoms (fever, joint pain)',
+            'Avoid medications that may worsen condition',
+            'Regular follow-up appointments are essential'
         ]
     }
 }
